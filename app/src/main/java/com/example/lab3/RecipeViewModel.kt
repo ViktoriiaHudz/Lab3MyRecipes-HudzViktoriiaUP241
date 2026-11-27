@@ -1,51 +1,29 @@
 package com.example.lab3
 
 import androidx.lifecycle.ViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
+import androidx.lifecycle.viewModelScope
+import com.example.lab3.data.repository.RecipeRepository
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.Flow
 
-class RecipeViewModel : ViewModel() {
+class RecipeViewModel(
+    private val repository: RecipeRepository
+) : ViewModel() {
 
-    private val _recipes = MutableStateFlow(
-        listOf(
-            Recipe(
-                id = 1,
-                name = "Паста Карбонара",
-                ingredients = "Спагеті, бекон, яйця, пармезан, перець",
-                instructions = "1. Відварити спагеті.\n2. Обсмажити бекон.\n3. Змішати яйця з сиром.\n4. Поєднати всі інгредієнти.",
-                cookingTime = 25,
-                difficulty = "Середньо"
-            ),
-            Recipe(
-                id = 2,
-                name = "Омлет",
-                ingredients = "Яйця, молоко, сіль, масло",
-                instructions = "1. Збити яйця з молоком.\n2. Додати сіль.\n3. Розігріти сковорідку.\n4. Посмажити омлет до готовності.",
-                cookingTime = 10,
-                difficulty = "Легко"
-            ),
-            Recipe(
-                id = 3,
-                name = "Шоколадний кекс",
-                ingredients = "Борошно, цукор, яйця, какао, молоко, масло",
-                instructions = "1. Змішати сухі інгредієнти.\n2. Додати яйця, молоко та масло.\n3. Перемішати тісто.\n4. Випікати 30 хвилин.",
-                cookingTime = 40,
-                difficulty = "Складно"
-            )
+    val recipes: StateFlow<List<Recipe>> =
+        repository.recipes.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
         )
-    )
 
-    val recipes: StateFlow<List<Recipe>> = _recipes.asStateFlow()
-
-    private var nextId = 4
-
-    // Отримання рецепту за ID
-    fun getRecipeById(id: Int): Recipe? {
-        return _recipes.value.find { it.id == id }
+    fun getRecipeById(id: Int): Flow<Recipe?> {
+        return repository.getRecipeById(id)
     }
 
-    // Додавання рецепту
     fun addRecipe(
         name: String,
         ingredients: String,
@@ -53,19 +31,20 @@ class RecipeViewModel : ViewModel() {
         cookingTime: Int,
         difficulty: String
     ) {
-        val newRecipe = Recipe(
-            id = nextId++,
-            name = name,
-            ingredients = ingredients,
-            instructions = instructions,
-            cookingTime = cookingTime,
-            difficulty = difficulty
-        )
+        viewModelScope.launch {
+            val recipe = Recipe(
+                id = 0,
+                name = name,
+                ingredients = ingredients,
+                instructions = instructions,
+                cookingTime = cookingTime,
+                difficulty = difficulty
+            )
 
-        _recipes.value = _recipes.value + newRecipe
+            repository.addRecipe(recipe)
+        }
     }
 
-    // Редагування рецепту
     fun updateRecipe(
         id: Int,
         name: String,
@@ -74,23 +53,23 @@ class RecipeViewModel : ViewModel() {
         cookingTime: Int,
         difficulty: String
     ) {
-        _recipes.value = _recipes.value.map { recipe ->
-            if (recipe.id == id) {
-                recipe.copy(
-                    name = name,
-                    ingredients = ingredients,
-                    instructions = instructions,
-                    cookingTime = cookingTime,
-                    difficulty = difficulty
-                )
-            } else {
-                recipe
-            }
+        viewModelScope.launch {
+            val recipe = Recipe(
+                id = id,
+                name = name,
+                ingredients = ingredients,
+                instructions = instructions,
+                cookingTime = cookingTime,
+                difficulty = difficulty
+            )
+
+            repository.updateRecipe(recipe)
         }
     }
 
-    // Видалення рецепту
     fun deleteRecipe(id: Int) {
-        _recipes.value = _recipes.value.filter { it.id != id }
+        viewModelScope.launch {
+            repository.deleteRecipe(id)
+        }
     }
 }
